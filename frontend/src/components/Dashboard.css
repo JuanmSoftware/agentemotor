@@ -1,0 +1,429 @@
+/* Contenedor del Dashboard */
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+/* Grilla de Métricas */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+}
+
+.metric-card {
+  padding: 1.5rem;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  transition: transform 0.3s ease, border-color 0.3s ease;
+  border: 1px solid var(--border-color);
+}
+
+.metric-card:hover {
+  transform: translateY(-2px);
+}
+
+.metric-card.border-danger {
+  border-left: 4px solid var(--color-rojo);
+}
+.metric-card.border-warning {
+  border-left: 4px solid var(--color-amarillo);
+}
+.metric-card.border-success {
+  border-left: 4px solid var(--color-verde);
+}
+
+.metric-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.metric-value {
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  color: var(--text-primary);
+}
+
+.metric-sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Estilos de Texto Específicos para Métricas */
+.rojo { color: var(--color-rojo) !important; }
+.amarillo { color: var(--color-amarillo) !important; }
+.verde { color: var(--color-verde) !important; }
+
+/* Barra de Filtros */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.25rem 1.5rem;
+  border-radius: 16px;
+  border: 1px solid var(--border-color);
+  gap: 1.5rem;
+}
+
+.filter-group {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.filter-group label {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.filter-buttons {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.filter-btn {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.filter-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.filter-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 0 12px var(--primary-glow);
+}
+
+.filter-select {
+  background: #111827;
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.filter-select:focus {
+  border-color: var(--primary);
+}
+
+/* Encabezado Lista de Pólizas */
+.polizas-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 0.75rem;
+}
+
+.polizas-list-header h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.polizas-list-header span {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+/* Grilla de Tarjetas */
+.polizas-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Tarjeta de Póliza Individual (Efecto Fila Premium) */
+.poliza-card {
+  display: grid;
+  grid-template-columns: 1.5fr 1.5fr 1fr 1.5fr 1.2fr;
+  align-items: center;
+  padding: 1.25rem 1.5rem;
+  border-radius: 16px;
+  border: 1px solid var(--border-color);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  gap: 1.5rem;
+}
+
+.poliza-card:hover {
+  transform: scale(1.005);
+  border-color: var(--border-color-hover);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+}
+
+/* Resaltado especial para prioridad alta */
+.card-prioridad-alta {
+  border-left: 4px solid var(--color-rojo);
+  background: linear-gradient(to right, rgba(255, 74, 90, 0.03), transparent);
+}
+
+/* Secciones de la Tarjeta */
+.card-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+/* Cliente */
+.client-info h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.client-phone {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  transition: color 0.2s;
+}
+
+.client-phone:hover {
+  color: var(--primary-hover);
+}
+
+.client-doc {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Detalles de la Póliza */
+.policy-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.policy-number {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.policy-badge {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.policy-company {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.policy-premium {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* Fechas */
+.date-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.date-value {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.date-sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Semáforos Regulatorios */
+.badge-semaforo {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 30px;
+  width: fit-content;
+}
+
+.badge-semaforo .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.semaforo-rojo {
+  background: rgba(255, 74, 90, 0.1);
+  color: var(--color-rojo);
+}
+.semaforo-rojo .dot {
+  background: var(--color-rojo);
+  box-shadow: 0 0 8px var(--color-rojo);
+}
+
+.semaforo-naranja {
+  background: rgba(255, 159, 67, 0.1);
+  color: var(--color-naranja);
+}
+.semaforo-naranja .dot {
+  background: var(--color-naranja);
+  box-shadow: 0 0 8px var(--color-naranja);
+}
+
+.semaforo-amarillo {
+  background: rgba(245, 205, 121, 0.1);
+  color: var(--color-amarillo);
+}
+.semaforo-amarillo .dot {
+  background: var(--color-amarillo);
+  box-shadow: 0 0 8px var(--color-amarillo);
+}
+
+.semaforo-verde {
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--color-verde);
+}
+.semaforo-verde .dot {
+  background: var(--color-verde);
+  box-shadow: 0 0 8px var(--color-verde);
+}
+
+/* Badges de Gestión */
+.status-sub {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.badge-gestion {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.gestion-pendiente {
+  background: var(--badge-pendiente);
+  color: var(--text-pendiente);
+}
+
+.gestion-proceso {
+  background: var(--badge-proceso);
+  color: var(--text-proceso);
+}
+
+.gestion-renovada {
+  background: var(--badge-renovada);
+  color: var(--text-renovada);
+}
+
+.gestion-rechazada {
+  background: var(--badge-rechazada);
+  color: var(--text-rechazada);
+}
+
+.alert-priority-tag {
+  background: rgba(255, 74, 90, 0.15);
+  color: var(--color-rojo);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  text-transform: uppercase;
+}
+
+/* Botón de Acción */
+.card-action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Efecto Glassmorphism General */
+.glass-effect {
+  background-color: var(--bg-surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Empty State */
+.empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  border: 1px dashed var(--border-color);
+  border-radius: 16px;
+  color: var(--text-secondary);
+}
+
+/* Media Queries para Responsividad */
+@media (max-width: 1024px) {
+  .poliza-card {
+    grid-template-columns: 1.5fr 1.5fr 1fr 1fr;
+    gap: 1rem;
+  }
+  .card-action {
+    grid-column: span 4;
+    justify-content: flex-end;
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--border-color);
+    padding-top: 0.75rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .filter-group {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .poliza-card {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .card-action {
+    grid-column: span 1;
+  }
+}

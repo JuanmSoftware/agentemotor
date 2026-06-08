@@ -1,0 +1,35 @@
+# IDEs y editores
+.idea/
+.vscode/
+*.swp
+*.swo
+*.DS_Store
+
+# Java / Maven (Backend)
+**/target/
+**/bin/
+**/*.class
+**/*.jar
+**/*.war
+**/*.ear
+**/*.db
+**/*.db-journal
+.metadata/
+.recommenders/
+.classpath
+.project
+.settings/
+.springBeans
+.sts4-cache
+
+# Node / Vite (Frontend)
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/*.local
+.eslintcache
+
+# Logs
+*.log
+log/
+logs/
