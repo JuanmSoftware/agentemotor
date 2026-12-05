@@ -1,229 +1,391 @@
-import React, { useState } from 'react';
-import './Dashboard.css';
+import { useState, useMemo } from 'react';
+import {
+  ShieldCheck,
+  Clock,
+  Car,
+  RefreshCw,
+  Search,
+  Eye,
+  Pencil,
+  Plus
+} from 'lucide-react';
+import { RegulatoryStatusBadge, GestionStatusBadge } from './StatusBadge';
 
-export default function Dashboard({ polizas, onGestionar }) {
-  const [filtroGestion, setFiltroGestion] = useState('TODOS');
-  const [filtroUrgencia, setFiltroUrgencia] = useState('TODOS');
+export default function Dashboard({
+  polizas,
+  activeView = 'ALL',
+  onViewPoliza,
+  onEditPoliza,
+  onRenewPoliza,
+  onNewPolicy
+}) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [gestionFilter, setGestionFilter] = useState('TODOS');
 
-  // Calcular métricas rápidas
-  const totalPolizas = polizas.length;
-  const enRiesgo = polizas.filter(p => 
-    (p.estadoRegulatorio === 'VENCIDA_EN_GRACIA' || p.estadoRegulatorio === 'FUERA_VENTANA') && 
-    (p.estadoGestion !== 'RENOVADA' && p.estadoGestion !== 'NO_RENOVADA')
-  ).length;
-  const proximas = polizas.filter(p => p.estadoRegulatorio === 'PROXIMA_A_VENCER' && p.estadoGestion !== 'RENOVADA').length;
-  const renovadas = polizas.filter(p => p.estadoGestion === 'RENOVADA').length;
+  // KPIs
+  const kpis = useMemo(() => {
+    const vigentes = polizas.filter((p) => p.estadoRegulatorio === 'VIGENTE').length;
+    const proximas = polizas.filter(
+      (p) => p.estadoRegulatorio === 'PROXIMA_A_VENCER' && p.estadoGestion !== 'RENOVADA'
+    ).length;
+    const totalVehiculos = polizas.length;
+    const renovacionesPendientes = polizas.filter(
+      (p) =>
+        (p.estadoGestion === 'PENDIENTE' || p.estadoGestion === 'EN_PROCESO') &&
+        p.estadoGestion !== 'RENOVADA'
+    ).length;
 
-  // Filtrado de pólizas
-  const polizasFiltradas = polizas.filter(poliza => {
-    const cumpleGestion = filtroGestion === 'TODOS' || poliza.estadoGestion === filtroGestion;
-    const cumpleUrgencia = filtroUrgencia === 'TODOS' || poliza.estadoRegulatorio === filtroUrgencia;
-    return cumpleGestion && cumpleUrgencia;
-  });
+    return { vigentes, proximas, totalVehiculos, renovacionesPendientes };
+  }, [polizas]);
 
-  // Helper para renderizar los semáforos regulatorios
-  const renderSemaforo = (poliza) => {
-    switch (poliza.estadoRegulatorio) {
-      case 'FUERA_VENTANA':
-        return (
-          <span className="badge-semaforo semaforo-rojo">
-            <span className="dot"></span>
-            Fuera de ventana, cliente en riesgo
-          </span>
-        );
-      case 'VENCIDA_EN_GRACIA':
-        return (
-          <span className="badge-semaforo semaforo-naranja">
-            <span className="dot"></span>
-            Vencida - quedan {poliza.diasRestantesGracia} días de gracia
-          </span>
-        );
-      case 'PROXIMA_A_VENCER':
-        // Calcular los días restantes para vencer
-        const hoy = new Date();
-        const fin = new Date(poliza.fechaFin);
-        const diffTime = fin - hoy;
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        const diasText = diffDays === 0 ? 'hoy' : diffDays === 1 ? 'mañana' : `en ${diffDays} días`;
-        return (
-          <span className="badge-semaforo semaforo-amarillo">
-            <span className="dot"></span>
-            Vence {diasText}
-          </span>
-        );
-      case 'VIGENTE':
-      default:
-        return (
-          <span className="badge-semaforo semaforo-verde">
-            <span className="dot"></span>
-            Vigente
-          </span>
-        );
-    }
-  };
+  // Combined filtering
+  const polizasFiltradas = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
 
-  const getGestionBadgeClass = (estado) => {
-    switch (estado) {
-      case 'PENDIENTE': return 'gestion-pendiente';
-      case 'EN_PROCESO': return 'gestion-proceso';
-      case 'RENOVADA': return 'gestion-renovada';
-      case 'NO_RENOVADA': return 'gestion-rechazada';
-      default: return '';
-    }
-  };
+    return polizas.filter((poliza) => {
+      // Sidebar view filter
+      if (activeView === 'EXPIRING') {
+        if (
+          poliza.estadoRegulatorio !== 'PROXIMA_A_VENCER' &&
+          poliza.estadoRegulatorio !== 'VENCIDA_EN_GRACIA'
+        ) {
+          return false;
+        }
+      } else if (activeView === 'PENDING_RENEWAL') {
+        if (poliza.estadoGestion === 'RENOVADA' || poliza.estadoGestion === 'NO_RENOVADA') {
+          return false;
+        }
+      }
 
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('es-CO', {
+      // Status pill filter
+      if (statusFilter === 'ACTIVE' && poliza.estadoRegulatorio !== 'VIGENTE') {
+        return false;
+      }
+      if (statusFilter === 'EXPIRING' && poliza.estadoRegulatorio !== 'PROXIMA_A_VENCER') {
+        return false;
+      }
+      if (
+        statusFilter === 'EXPIRED' &&
+        poliza.estadoRegulatorio !== 'VENCIDA_EN_GRACIA' &&
+        poliza.estadoRegulatorio !== 'FUERA_VENTANA'
+      ) {
+        return false;
+      }
+
+      // Management status filter
+      if (gestionFilter !== 'TODOS' && poliza.estadoGestion !== gestionFilter) {
+        return false;
+      }
+
+      // Search query
+      if (query) {
+        const searchable = [
+          poliza.numeroPoliza,
+          poliza.placa,
+          poliza.vehiculo,
+          poliza.aseguradora,
+          poliza.ramo,
+          poliza.cliente?.nombre,
+          poliza.cliente?.documentoIdentidad
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+
+        if (!searchable.includes(query)) return false;
+      }
+
+      return true;
+    });
+  }, [polizas, activeView, statusFilter, gestionFilter, searchQuery]);
+
+  const formatCurrency = (value) =>
+    new Intl.NumberFormat('es-CO', {
       style: 'currency',
       currency: 'COP',
       minimumFractionDigits: 0
-    }).format(value);
-  };
+    }).format(value || 0);
+
+  const canRenew = (poliza) =>
+    poliza.estadoGestion !== 'RENOVADA' &&
+    (poliza.estadoRegulatorio === 'VENCIDA_EN_GRACIA' ||
+      poliza.estadoRegulatorio === 'PROXIMA_A_VENCER');
+
+  const kpiCards = [
+    {
+      label: 'Pólizas Vigentes',
+      value: kpis.vigentes,
+      sub: 'Cobertura activa al día',
+      icon: ShieldCheck,
+      iconBg: 'bg-emerald-50 text-emerald-700'
+    },
+    {
+      label: 'Próximas a Vencer',
+      value: kpis.proximas,
+      sub: 'Ventana prioritaria de retención',
+      icon: Clock,
+      iconBg: 'bg-amber-50 text-amber-700'
+    },
+    {
+      label: 'Vehículos Asegurados',
+      value: kpis.totalVehiculos,
+      sub: 'Total en cartera activa',
+      icon: Car,
+      iconBg: 'bg-slate-100 text-[#0F1E36]'
+    },
+    {
+      label: 'Renovaciones Pendientes',
+      value: kpis.renovacionesPendientes,
+      sub: 'En seguimiento comercial',
+      icon: RefreshCw,
+      iconBg: 'bg-blue-50 text-[#1E3A8A]'
+    }
+  ];
+
+  const statusTabs = [
+    { id: 'ALL', label: 'Todas' },
+    { id: 'ACTIVE', label: 'Vigentes' },
+    { id: 'EXPIRING', label: 'Próximas' },
+    { id: 'EXPIRED', label: 'Vencidas' }
+  ];
 
   return (
-    <div className="dashboard">
-      
-      {/* Tarjetas de Métricas */}
-      <div className="metrics-grid">
-        <div className="metric-card glass-effect">
-          <div className="metric-header">
-            <span>Cartera Total</span>
-            <span className="metric-icon">📂</span>
-          </div>
-          <div className="metric-value">{totalPolizas}</div>
-          <div className="metric-sub">Pólizas registradas</div>
-        </div>
-        
-        <div className="metric-card glass-effect border-danger">
-          <div className="metric-header">
-            <span>En Riesgo Crítico</span>
-            <span className="metric-icon rojo">🔴</span>
-          </div>
-          <div className="metric-value rojo">{enRiesgo}</div>
-          <div className="metric-sub text-danger">Exclusividad en peligro</div>
-        </div>
-
-        <div className="metric-card glass-effect border-warning">
-          <div className="metric-header">
-            <span>Próximas a Vencer</span>
-            <span className="metric-icon amarillo">🟡</span>
-          </div>
-          <div className="metric-value amarillo">{proximas}</div>
-          <div className="metric-sub text-warning">Vencimiento en &lt; 7 días</div>
-        </div>
-
-        <div className="metric-card glass-effect border-success">
-          <div className="metric-header">
-            <span>Clientes Retenidos</span>
-            <span className="metric-icon verde">🟢</span>
-          </div>
-          <div className="metric-value verde">{renovadas}</div>
-          <div className="metric-sub text-success">Renovaciones efectivas</div>
-        </div>
-      </div>
-
-      {/* Controles de Filtro */}
-      <div className="filter-bar glass-effect">
-        <div className="filter-group">
-          <label>Estado de Gestión:</label>
-          <div className="filter-buttons">
-            {['TODOS', 'PENDIENTE', 'EN_PROCESO', 'RENOVADA', 'NO_RENOVADA'].map(opt => (
-              <button
-                key={opt}
-                className={`filter-btn ${filtroGestion === opt ? 'active' : ''}`}
-                onClick={() => setFiltroGestion(opt)}
-              >
-                {opt.replace('_', ' ')}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="filter-group">
-          <label>Urgencia Regulatoria:</label>
-          <select 
-            value={filtroUrgencia}
-            onChange={(e) => setFiltroUrgencia(e.target.value)}
-            className="filter-select"
-          >
-            <option value="TODOS">Todos los estados</option>
-            <option value="FUERA_VENTANA">🔴 Fuera de Ventana</option>
-            <option value="VENCIDA_EN_GRACIA">🟠 Vencida en Gracia</option>
-            <option value="PROXIMA_A_VENCER">🟡 Próxima a Vencer</option>
-            <option value="VIGENTE">🟢 Vigente</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Lista de Pólizas */}
-      <div className="polizas-list-header">
-        <h2>Listado de Pólizas Priorizado</h2>
-        <span>Mostrando {polizasFiltradas.length} de {polizas.length} pólizas</span>
-      </div>
-
-      {polizasFiltradas.length === 0 ? (
-        <div className="empty-state glass-effect">
-          <p>No se encontraron pólizas con los filtros seleccionados.</p>
-        </div>
-      ) : (
-        <div className="polizas-grid">
-          {polizasFiltradas.map(poliza => (
-            <div key={poliza.id} className={`poliza-card glass-effect ${poliza.prioridad === 'ALTA' ? 'card-prioridad-alta' : ''}`}>
-              
-              {/* Sección Cliente */}
-              <div className="card-section client-info">
-                <h3>{poliza.cliente.nombre}</h3>
-                <a href={`tel:${poliza.cliente.telefono}`} className="client-phone">
-                  📞 {poliza.cliente.telefono}
-                </a>
-                <span className="client-doc">Doc: {poliza.cliente.documentoIdentidad}</span>
+    <div className="space-y-6">
+      {/* Top KPI Summary Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.label}
+              className="bg-white border border-[#E5E7EB] rounded-xl shadow-xs p-5 flex items-start justify-between"
+            >
+              <div>
+                <p className="text-xs font-medium text-[#6B7280] uppercase tracking-wider">
+                  {card.label}
+                </p>
+                <p className="mt-2 text-2xl font-semibold text-[#111827] tabular-nums tracking-tight">
+                  {card.value}
+                </p>
+                <p className="mt-1 text-xs text-[#6B7280]">{card.sub}</p>
               </div>
-
-              {/* Sección Póliza */}
-              <div className="card-section policy-details">
-                <div className="policy-main">
-                  <span className="policy-number">{poliza.numeroPoliza}</span>
-                  <span className="policy-badge">{poliza.ramo}</span>
-                </div>
-                <span className="policy-company">{poliza.aseguradora}</span>
-                <span className="policy-premium">{formatCurrency(poliza.valorPrima)}</span>
+              <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${card.iconBg}`}>
+                <Icon className="w-4 h-4" />
               </div>
-
-              {/* Sección Fechas */}
-              <div className="card-section policy-dates">
-                <span className="date-label">Vence el:</span>
-                <span className="date-value">{poliza.fechaFin}</span>
-                <span className="date-sub">Inicio: {poliza.fechaInicio}</span>
-              </div>
-
-              {/* Sección Semáforo y Prioridad */}
-              <div className="card-section status-section">
-                {renderSemaforo(poliza)}
-                <div className="status-sub">
-                  <span className={`badge-gestion ${getGestionBadgeClass(poliza.estadoGestion)}`}>
-                    {poliza.estadoGestion.replace('_', ' ')}
-                  </span>
-                  {poliza.prioridad === 'ALTA' && (
-                    <span className="alert-priority-tag">Prioridad Alta</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Acción */}
-              <div className="card-action">
-                <button 
-                  className={`btn ${poliza.prioridad === 'ALTA' ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => onGestionar(poliza)}
-                >
-                  Ver detalle / Gestionar
-                </button>
-              </div>
-
             </div>
-          ))}
-        </div>
-      )}
+          );
+        })}
+      </div>
 
+      {/* Search & Filter Bar */}
+      <div className="bg-white border border-[#E5E7EB] rounded-xl shadow-xs p-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          {/* Search Input */}
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar por póliza, placa, vehículo, asegurado o aseguradora..."
+              className="w-full rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] focus:bg-white pl-9 pr-3.5 py-2 text-sm text-[#111827] placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] transition-colors"
+            />
+          </div>
+
+          {/* Filter Pills & Management Select */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-0.5">
+              {statusTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    statusFilter === tab.id
+                      ? 'bg-white text-[#111827] shadow-xs border border-[#E5E7EB]'
+                      : 'text-[#6B7280] hover:text-[#111827]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <select
+              value={gestionFilter}
+              onChange={(e) => setGestionFilter(e.target.value)}
+              aria-label="Filtrar por estado de gestión"
+              className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
+            >
+              <option value="TODOS">Gestión: Todos</option>
+              <option value="PENDIENTE">Pendiente</option>
+              <option value="EN_PROCESO">En Proceso</option>
+              <option value="RENOVADA">Renovada</option>
+              <option value="NO_RENOVADA">No Renovada</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={onNewPolicy}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-medium px-3.5 py-2 transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Nueva Póliza
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Policy Data Table */}
+      <div className="bg-white border border-[#E5E7EB] rounded-xl shadow-xs overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-[#111827]">
+            Registro de Pólizas Vehiculares
+          </h2>
+          <span className="text-xs text-[#6B7280] tabular-nums">
+            {polizasFiltradas.length} de {polizas.length} pólizas
+          </span>
+        </div>
+
+        {polizasFiltradas.length === 0 ? (
+          <div className="py-14 px-6 text-center">
+            <p className="text-sm font-medium text-[#111827]">
+              No hay pólizas que coincidan con los filtros actuales
+            </p>
+            <p className="text-xs text-[#6B7280] mt-1">
+              Ajusta los criterios de búsqueda o registra una nueva póliza vehicular.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#F9FAFB] border-b border-[#E5E7EB]">
+                  <th className="py-3 px-4 text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Póliza / Aseguradora
+                  </th>
+                  <th className="py-3 px-4 text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Vehículo &amp; Placa
+                  </th>
+                  <th className="py-3 px-4 text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Asegurado
+                  </th>
+                  <th className="py-3 px-4 text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Cobertura &amp; Prima
+                  </th>
+                  <th className="py-3 px-4 text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Vencimiento
+                  </th>
+                  <th className="py-3 px-4 text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Estado
+                  </th>
+                  <th className="py-3 px-4 text-xs font-medium uppercase tracking-wider text-gray-500 text-right">
+                    Acciones
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5E7EB]">
+                {polizasFiltradas.map((poliza) => (
+                  <tr
+                    key={poliza.id}
+                    onClick={() => onViewPoliza(poliza)}
+                    className="hover:bg-gray-50 transition-colors cursor-pointer"
+                  >
+                    <td className="py-3.5 px-4 align-middle">
+                      <div className="font-mono text-xs font-semibold text-[#111827] tabular-nums">
+                        {poliza.numeroPoliza}
+                      </div>
+                      <div className="text-xs text-[#6B7280] mt-0.5">
+                        {poliza.aseguradora}
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-4 align-middle">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded border border-gray-300 bg-gray-50 font-mono text-[11px] font-semibold text-[#111827] tracking-wide tabular-nums">
+                          {poliza.placa || 'SIN PLACA'}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[#6B7280] mt-1 truncate max-w-[200px]">
+                        {poliza.vehiculo || 'Vehículo asegurado'}
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-4 align-middle">
+                      <div className="text-sm font-medium text-[#111827]">
+                        {poliza.cliente?.nombre}
+                      </div>
+                      <div className="text-xs text-[#6B7280] tabular-nums mt-0.5">
+                        {poliza.cliente?.telefono}
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-4 align-middle">
+                      <div className="text-sm font-semibold text-[#111827] tabular-nums">
+                        {formatCurrency(poliza.valorPrima)}
+                      </div>
+                      <div className="text-xs text-[#6B7280] mt-0.5">
+                        {poliza.ramo}
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-4 align-middle">
+                      <div className="font-mono text-xs font-medium text-[#111827] tabular-nums">
+                        {poliza.fechaFin}
+                      </div>
+                      <div className="text-[11px] text-[#6B7280] font-mono tabular-nums mt-0.5">
+                        Inicio: {poliza.fechaInicio}
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-4 align-middle">
+                      <div className="flex flex-col items-start gap-1.5">
+                        <RegulatoryStatusBadge poliza={poliza} />
+                        <GestionStatusBadge estado={poliza.estadoGestion} />
+                      </div>
+                    </td>
+
+                    <td
+                      className="py-3.5 px-4 align-middle text-right"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => onViewPoliza(poliza)}
+                          title="Ver detalle"
+                          className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#111827] hover:bg-gray-100 transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onEditPoliza(poliza)}
+                          title="Editar póliza"
+                          className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#1E3A8A] hover:bg-blue-50 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        {canRenew(poliza) && (
+                          <button
+                            type="button"
+                            onClick={() => onRenewPoliza(poliza)}
+                            title="Renovar póliza"
+                            className="p-1.5 rounded-lg text-[#1E3A8A] hover:bg-blue-50 transition-colors cursor-pointer"
+                          >
+                            <RefreshCw className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

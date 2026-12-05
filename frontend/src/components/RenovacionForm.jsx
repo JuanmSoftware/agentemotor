@@ -1,51 +1,41 @@
-import React, { useState, useEffect } from 'react';
-import { API_BASE_URL } from '../apiConfig';
+import { useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { renovarPoliza } from '../services/policyService';
 
-export default function RenovacionForm({ poliza, onSuccess, onCancel }) {
-  // Sugerir fecha de inicio: día posterior al fin de la póliza anterior
+export default function RenovacionForm({ poliza, isDemoMode, onSuccess, onCancel }) {
   const sugerirFechaInicio = () => {
     if (!poliza || !poliza.fechaFin) return '';
     try {
-      const finOriginal = new Date(poliza.fechaFin + 'T00:00:00'); // Evitar desajustes de zona horaria local
+      const finOriginal = new Date(`${poliza.fechaFin}T00:00:00`);
       finOriginal.setDate(finOriginal.getDate() + 1);
       return finOriginal.toISOString().split('T')[0];
-    } catch (e) {
+    } catch {
       return '';
     }
   };
 
-  // Sugerir fecha de fin: un año después de la fecha de inicio
   const sugerirFechaFin = (inicioStr) => {
     if (!inicioStr) return '';
     try {
-      const inicio = new Date(inicioStr + 'T00:00:00');
+      const inicio = new Date(`${inicioStr}T00:00:00`);
       inicio.setFullYear(inicio.getFullYear() + 1);
-      inicio.setDate(inicio.getDate() - 1); // ciclo anual tradicional
+      inicio.setDate(inicio.getDate() - 1);
       return inicio.toISOString().split('T')[0];
-    } catch (e) {
+    } catch {
       return '';
     }
   };
 
-  const [numeroPoliza, setNumeroPoliza] = useState('');
-  const [fechaInicio, setFechaInicio] = useState('');
-  const [fechaFin, setFechaFin] = useState('');
-  const [valorPrima, setValorPrima] = useState('');
+  const inicioSugerido = sugerirFechaInicio();
+  const [numeroPoliza, setNumeroPoliza] = useState(
+    poliza?.numeroPoliza ? `${poliza.numeroPoliza}-REN` : ''
+  );
+  const [fechaInicio, setFechaInicio] = useState(inicioSugerido);
+  const [fechaFin, setFechaFin] = useState(sugerirFechaFin(inicioSugerido));
+  const [valorPrima, setValorPrima] = useState(poliza?.valorPrima || '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
-  // Precargar sugerencias
-  useEffect(() => {
-    if (poliza) {
-      const inicioSugerido = sugerirFechaInicio();
-      setNumeroPoliza(poliza.numeroPoliza ? `${poliza.numeroPoliza}-REN` : '');
-      setFechaInicio(inicioSugerido);
-      setFechaFin(sugerirFechaFin(inicioSugerido));
-      setValorPrima(poliza.valorPrima || '');
-    }
-  }, [poliza]);
-
-  // Actualizar fecha fin si el usuario cambia el inicio para mantener coherencia de 1 año
   const handleFechaInicioChange = (e) => {
     const nuevoInicio = e.target.value;
     setFechaInicio(nuevoInicio);
@@ -56,7 +46,6 @@ export default function RenovacionForm({ poliza, onSuccess, onCancel }) {
     e.preventDefault();
     setError(null);
 
-    // Validaciones básicas
     if (!numeroPoliza.trim()) {
       setError('Por favor, ingresa el nuevo número de póliza.');
       return;
@@ -77,107 +66,113 @@ export default function RenovacionForm({ poliza, onSuccess, onCancel }) {
     setSubmitting(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/polizas/${poliza.id}/renovar`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
+      await renovarPoliza(
+        poliza.id,
+        {
           numeroPoliza: numeroPoliza.trim(),
           fechaInicio,
           fechaFin,
           valorPrima: parseFloat(valorPrima)
-        })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || 'Error al procesar la renovación.');
-      }
+        },
+        isDemoMode
+      );
 
       if (onSuccess) onSuccess();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Error al procesar la renovación.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="renovacion-form">
-      {error && <div className="alert-banner">{error}</div>}
+    <form onSubmit={handleSubmit} className="space-y-3.5">
+      {error && (
+        <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+          {error}
+        </div>
+      )}
 
-      <div className="form-group">
-        <label htmlFor="numPoliza" className="form-label">Nuevo Número de Póliza</label>
+      <div>
+        <label htmlFor="numPoliza" className="block text-xs font-medium text-[#111827] mb-1">
+          Nuevo Número de Póliza
+        </label>
         <input
           id="numPoliza"
           type="text"
           value={numeroPoliza}
           onChange={(e) => setNumeroPoliza(e.target.value)}
-          placeholder="Ej: AUT-10023-R26"
-          className="form-input"
+          placeholder="Ej: POL-2026-8410-REN"
+          className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 font-mono text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
           disabled={submitting}
           required
         />
       </div>
 
-      <div className="form-group" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+      <div className="grid grid-cols-2 gap-3">
         <div>
-          <label htmlFor="fechaIni" className="form-label">Fecha Inicio</label>
+          <label htmlFor="fechaIni" className="block text-xs font-medium text-[#111827] mb-1">
+            Fecha Inicio
+          </label>
           <input
             id="fechaIni"
             type="date"
             value={fechaInicio}
             onChange={handleFechaInicioChange}
-            className="form-input"
+            className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 font-mono text-sm text-[#111827] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
             disabled={submitting}
             required
           />
         </div>
         <div>
-          <label htmlFor="fechaF" className="form-label">Fecha Fin (1 año)</label>
+          <label htmlFor="fechaF" className="block text-xs font-medium text-[#111827] mb-1">
+            Fecha Fin (1 año)
+          </label>
           <input
             id="fechaF"
             type="date"
             value={fechaFin}
             onChange={(e) => setFechaFin(e.target.value)}
-            className="form-input"
+            className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 font-mono text-sm text-[#111827] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
             disabled={submitting}
             required
           />
         </div>
       </div>
 
-      <div className="form-group">
-        <label htmlFor="prima" className="form-label">Valor de la Prima (COP)</label>
+      <div>
+        <label htmlFor="prima" className="block text-xs font-medium text-[#111827] mb-1">
+          Valor de la Prima (COP)
+        </label>
         <input
           id="prima"
           type="number"
           value={valorPrima}
           onChange={(e) => setValorPrima(e.target.value)}
-          placeholder="Ej: 1950000"
-          className="form-input"
+          placeholder="Ej: 2850000"
+          className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 font-mono text-sm text-[#111827] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
           min="1"
           disabled={submitting}
           required
         />
       </div>
 
-      <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem' }}>
+      <div className="flex gap-2.5 pt-2">
         <button
           type="button"
           onClick={onCancel}
-          className="btn btn-secondary w-full"
+          className="flex-1 rounded-lg bg-white border border-gray-300 hover:bg-gray-50 text-[#111827] text-sm font-medium px-3.5 py-2 transition-colors cursor-pointer"
           disabled={submitting}
         >
           Cancelar
         </button>
         <button
           type="submit"
-          className="btn btn-primary w-full"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1E3A8A] hover:bg-[#172554] text-white text-sm font-medium px-3.5 py-2 transition-colors disabled:opacity-60 cursor-pointer"
           disabled={submitting}
         >
-          {submitting ? 'Renovando...' : '⚡ Confirmar Renovación'}
+          <RefreshCw className="w-3.5 h-3.5" />
+          {submitting ? 'Renovando...' : 'Confirmar Renovación'}
         </button>
       </div>
     </form>

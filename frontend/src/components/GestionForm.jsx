@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { API_BASE_URL } from '../apiConfig';
+import { useState } from 'react';
+import { Save } from 'lucide-react';
+import { registrarGestion } from '../services/policyService';
 
-export default function GestionForm({ polizaId, estadoActual, onSuccess }) {
+export default function GestionForm({ polizaId, estadoActual, isDemoMode, onSuccess }) {
   const [nuevoEstado, setNuevoEstado] = useState(
     estadoActual !== 'RENOVADA' ? estadoActual : 'EN_PROCESO'
   );
@@ -20,42 +21,37 @@ export default function GestionForm({ polizaId, estadoActual, onSuccess }) {
     setError(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/polizas/${polizaId}/gestion`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          nuevoEstado,
-          notas: notas.trim()
-        })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || 'Error al guardar la gestión.');
-      }
-
+      await registrarGestion(
+        polizaId,
+        { nuevoEstado, notas: notas.trim() },
+        isDemoMode
+      );
       setNotas('');
       if (onSuccess) onSuccess();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Error al guardar la gestión.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="gestion-form">
-      {error && <div className="alert-banner">{error}</div>}
+    <form onSubmit={handleSubmit} className="space-y-3.5">
+      {error && (
+        <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+          {error}
+        </div>
+      )}
 
-      <div className="form-group">
-        <label htmlFor="nuevoEstado" className="form-label">Estado de la Gestión</label>
+      <div>
+        <label htmlFor="nuevoEstado" className="block text-xs font-medium text-[#111827] mb-1">
+          Estado de la Gestión
+        </label>
         <select
           id="nuevoEstado"
           value={nuevoEstado}
           onChange={(e) => setNuevoEstado(e.target.value)}
-          className="form-select"
+          className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
           disabled={submitting}
         >
           <option value="PENDIENTE">PENDIENTE (Sin contactar)</option>
@@ -64,27 +60,29 @@ export default function GestionForm({ polizaId, estadoActual, onSuccess }) {
         </select>
       </div>
 
-      <div className="form-group">
-        <label htmlFor="notas" className="form-label">Bitácora / Notas de la llamada</label>
+      <div>
+        <label htmlFor="notas" className="block text-xs font-medium text-[#111827] mb-1">
+          Bitácora / Notas de la llamada
+        </label>
         <textarea
           id="notas"
           value={notas}
           onChange={(e) => setNotas(e.target.value)}
-          placeholder="Escribe detalles de la llamada (ej. 'Quiere mantener la cobertura pero solicita descuento en la prima...')"
-          className="form-textarea"
+          placeholder="Ej. Cliente solicita conservar cobertura Todo Riesgo y revisar opción de deducible..."
+          className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#111827] placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
           rows="3"
           disabled={submitting}
           required
-        ></textarea>
+        />
       </div>
 
       <button
         type="submit"
-        className="btn btn-secondary w-full"
-        style={{ marginTop: '0.5rem', marginBottom: '1rem' }}
         disabled={submitting}
+        className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-50 text-[#111827] text-sm font-medium px-4 py-2 transition-colors disabled:opacity-60 cursor-pointer"
       >
-        {submitting ? 'Guardando...' : '💾 Guardar Notas de Gestión'}
+        <Save className="w-4 h-4 text-[#6B7280]" />
+        {submitting ? 'Guardando...' : 'Guardar Notas de Gestión'}
       </button>
     </form>
   );

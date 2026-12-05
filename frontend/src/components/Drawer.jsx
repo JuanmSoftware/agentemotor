@@ -1,42 +1,55 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { X, Phone, Mail, RefreshCw, ArrowLeft, Pencil } from 'lucide-react';
 import GestionForm from './GestionForm';
 import RenovacionForm from './RenovacionForm';
-import { API_BASE_URL } from '../apiConfig';
-import './Drawer.css';
+import { fetchPolizaGestiones } from '../services/policyService';
+import { RegulatoryStatusBadge, GestionStatusBadge } from './StatusBadge';
 
-export default function Drawer({ poliza, onClose, onRefresh }) {
+export default function Drawer({
+  poliza,
+  initialShowRenovar = false,
+  isDemoMode,
+  onClose,
+  onRefresh,
+  onEdit
+}) {
   const [gestiones, setGestiones] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [showRenovar, setShowRenovar] = useState(false);
+  const [showRenovar, setShowRenovar] = useState(initialShowRenovar);
 
-  // Cargar historial de gestiones de la póliza
-  const cargarHistorial = async () => {
+  const cargarHistorial = useCallback(async () => {
     if (!poliza) return;
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/polizas/${poliza.id}/gestiones`);
-      if (!response.ok) {
-        throw new Error('No se pudo cargar el historial de gestiones.');
-      }
-      const data = await response.json();
+      const data = await fetchPolizaGestiones(poliza.id, isDemoMode);
       setGestiones(data);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  };
+  }, [poliza, isDemoMode]);
 
   useEffect(() => {
-    cargarHistorial();
-    setShowRenovar(false); // Resetear subformulario al abrir otra póliza
-  }, [poliza]);
+    if (!poliza) return;
+    let cancelled = false;
+    fetchPolizaGestiones(poliza.id, isDemoMode)
+      .then((data) => {
+        if (!cancelled) {
+          setGestiones(data);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [poliza, isDemoMode]);
 
-  if (!poliza) return null;
-
-  // Manejar el cierre con la tecla Escape
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -45,17 +58,19 @@ export default function Drawer({ poliza, onClose, onRefresh }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  // Permitir la renovación si cumple la condición regulatoria colombiana
-  const esRenovable = poliza.estadoRegulatorio === 'VENCIDA_EN_GRACIA' || 
-                      poliza.estadoRegulatorio === 'PROXIMA_A_VENCER';
+  if (!poliza) return null;
 
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('es-CO', {
+  const esRenovable =
+    poliza.estadoGestion !== 'RENOVADA' &&
+    (poliza.estadoRegulatorio === 'VENCIDA_EN_GRACIA' ||
+      poliza.estadoRegulatorio === 'PROXIMA_A_VENCER');
+
+  const formatCurrency = (value) =>
+    new Intl.NumberFormat('es-CO', {
       style: 'currency',
       currency: 'COP',
       minimumFractionDigits: 0
-    }).format(value);
-  };
+    }).format(value || 0);
 
   const formatDateTime = (dateString) => {
     const d = new Date(dateString);
@@ -68,137 +83,202 @@ export default function Drawer({ poliza, onClose, onRefresh }) {
     });
   };
 
-  const getGestionBadgeClass = (estado) => {
-    switch (estado) {
-      case 'PENDIENTE': return 'gestion-pendiente';
-      case 'EN_PROCESO': return 'gestion-proceso';
-      case 'RENOVADA': return 'gestion-renovada';
-      case 'NO_RENOVADA': return 'gestion-rechazada';
-      default: return '';
-    }
-  };
-
   return (
-    <div className="drawer-overlay" onClick={onClose}>
-      <div className="drawer-content" onClick={(e) => e.stopPropagation()}>
-        
-        {/* Encabezado del Drawer */}
-        <div className="drawer-header">
+    <div
+      className="fixed inset-0 z-50 bg-gray-900/35 flex justify-end"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-xl bg-white h-full border-l border-[#E5E7EB] flex flex-col shadow-xs"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-[#E5E7EB] flex items-center justify-between bg-white">
           <div>
-            <h2>Gestión de Póliza</h2>
-            <span className="policy-label-large">{poliza.numeroPoliza} - {poliza.ramo}</span>
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-base font-semibold text-[#111827]">
+                Detalle de Póliza
+              </h2>
+              <span className="font-mono text-xs font-medium px-2 py-0.5 rounded bg-gray-100 text-[#111827] border border-[#E5E7EB] tabular-nums">
+                {poliza.numeroPoliza}
+              </span>
+            </div>
+            <p className="text-xs text-[#6B7280] mt-0.5">
+              {poliza.vehiculo || 'Vehículo'} · Placa{' '}
+              <span className="font-mono font-medium text-[#111827]">
+                {poliza.placa || 'N/A'}
+              </span>
+            </p>
           </div>
-          <button className="close-btn" onClick={onClose}>&times;</button>
+
+          <div className="flex items-center gap-1.5">
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit(poliza)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-[#111827] transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5 text-[#6B7280]" />
+                Editar
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar panel"
+              className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#111827] hover:bg-gray-100 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Cuerpo del Drawer */}
-        <div className="drawer-body">
-          {error && <div className="alert-banner">{error}</div>}
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-5 bg-[#F9FAFB]">
+          {error && (
+            <div className="rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">
+              {error}
+            </div>
+          )}
 
-          {/* Información del Cliente */}
-          <div className="detail-section glass-card">
-            <h3>Datos del Cliente</h3>
-            <div className="info-grid">
+          {/* Client Info */}
+          <div className="bg-white border border-[#E5E7EB] rounded-xl p-4 shadow-xs">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-3">
+              Datos del Asegurado
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
               <div>
-                <span className="info-label">Nombre</span>
-                <span className="info-value">{poliza.cliente.nombre}</span>
+                <div className="text-xs text-[#6B7280]">Nombre completo</div>
+                <div className="font-medium text-[#111827] mt-0.5">
+                  {poliza.cliente?.nombre}
+                </div>
               </div>
               <div>
-                <span className="info-label">Documento</span>
-                <span className="info-value">{poliza.cliente.documentoIdentidad}</span>
+                <div className="text-xs text-[#6B7280]">Documento</div>
+                <div className="font-mono text-xs font-medium text-[#111827] mt-1 tabular-nums">
+                  {poliza.cliente?.documentoIdentidad}
+                </div>
               </div>
               <div>
-                <span className="info-label">Teléfono</span>
-                <a href={`tel:${poliza.cliente.telefono}`} className="info-value tel-link">
-                  📞 {poliza.cliente.telefono}
+                <div className="text-xs text-[#6B7280]">Teléfono</div>
+                <a
+                  href={`tel:${poliza.cliente?.telefono}`}
+                  className="inline-flex items-center gap-1.5 font-medium text-[#1E3A8A] hover:underline mt-0.5 tabular-nums"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  {poliza.cliente?.telefono}
                 </a>
               </div>
               <div>
-                <span className="info-label">Email</span>
-                <span className="info-value">{poliza.cliente.email || 'No registrado'}</span>
+                <div className="text-xs text-[#6B7280]">Correo electrónico</div>
+                <div className="inline-flex items-center gap-1.5 text-[#111827] mt-0.5 text-xs">
+                  <Mail className="w-3.5 h-3.5 text-[#6B7280]" />
+                  {poliza.cliente?.email || 'No registrado'}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Información de la Póliza */}
-          <div className="detail-section glass-card">
-            <h3>Detalle de la Póliza</h3>
-            <div className="info-grid">
+          {/* Policy Info */}
+          <div className="bg-white border border-[#E5E7EB] rounded-xl p-4 shadow-xs">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-3">
+              Información de Cobertura
+            </h3>
+            <div className="grid grid-cols-2 gap-3.5 text-sm">
               <div>
-                <span className="info-label">Aseguradora</span>
-                <span className="info-value">{poliza.aseguradora}</span>
+                <div className="text-xs text-[#6B7280]">Aseguradora</div>
+                <div className="font-medium text-[#111827] mt-0.5">
+                  {poliza.aseguradora}
+                </div>
               </div>
               <div>
-                <span className="info-label">Prima Anual</span>
-                <span className="info-value highlight-text">{formatCurrency(poliza.valorPrima)}</span>
+                <div className="text-xs text-[#6B7280]">Prima Anual</div>
+                <div className="font-semibold text-[#111827] tabular-nums mt-0.5">
+                  {formatCurrency(poliza.valorPrima)}
+                </div>
               </div>
               <div>
-                <span className="info-label">Vigencia Inicio</span>
-                <span className="info-value">{poliza.fechaInicio}</span>
+                <div className="text-xs text-[#6B7280]">Vigencia Inicio</div>
+                <div className="font-mono text-xs text-[#111827] tabular-nums mt-1">
+                  {poliza.fechaInicio}
+                </div>
               </div>
               <div>
-                <span className="info-label">Vigencia Fin</span>
-                <span className="info-value">{poliza.fechaFin}</span>
+                <div className="text-xs text-[#6B7280]">Vigencia Fin</div>
+                <div className="font-mono text-xs font-medium text-[#111827] tabular-nums mt-1">
+                  {poliza.fechaFin}
+                </div>
               </div>
             </div>
-            
-            <div className="status-container-drawer">
-              <div>
-                <span className="info-label">Estado de Gestión</span>
-                <span className={`badge-gestion ${getGestionBadgeClass(poliza.estadoGestion)}`}>
-                  {poliza.estadoGestion.replace('_', ' ')}
-                </span>
+
+            <div className="mt-4 pt-3.5 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[#6B7280]">Regulatorio:</span>
+                <RegulatoryStatusBadge poliza={poliza} />
               </div>
-              <div>
-                <span className="info-label">Estado Regulatorio</span>
-                <span className={`badge-regulatorio-large semaforo-${poliza.estadoRegulatorio.toLowerCase()}`}>
-                  {poliza.estadoRegulatorio.replace(/_/g, ' ')}
-                </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[#6B7280]">Gestión:</span>
+                <GestionStatusBadge estado={poliza.estadoGestion} />
               </div>
             </div>
           </div>
 
-          {/* Formularios Operativos */}
+          {/* Operational Forms */}
           {poliza.estadoGestion !== 'RENOVADA' && (
-            <div className="detail-section glass-card border-active">
-              <h3>Registrar Gestión Diaria</h3>
-              
+            <div className="bg-white border border-[#E5E7EB] rounded-xl p-4 shadow-xs">
               {!showRenovar ? (
                 <>
-                  <GestionForm 
-                    polizaId={poliza.id} 
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-3">
+                    Registrar Gestión Comercial
+                  </h3>
+                  <GestionForm
+                    polizaId={poliza.id}
                     estadoActual={poliza.estadoGestion}
+                    isDemoMode={isDemoMode}
                     onSuccess={() => {
                       cargarHistorial();
                       onRefresh();
-                    }} 
+                    }}
                   />
 
                   {esRenovable && (
-                    <div className="renovacion-cta">
-                      <p>¿El cliente aceptó la oferta y desea renovar?</p>
-                      <button 
-                        className="btn btn-primary w-full"
+                    <div className="mt-4 pt-4 border-t border-[#E5E7EB]">
+                      <p className="text-xs text-[#6B7280] mb-2.5">
+                        ¿El asegurado aprobó la cotización de renovación?
+                      </p>
+                      <button
+                        type="button"
                         onClick={() => setShowRenovar(true)}
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172554] text-white text-sm font-medium px-4 py-2.5 transition-colors cursor-pointer"
                       >
-                        ⚡ Proceder a Renovar Póliza
+                        <RefreshCw className="w-4 h-4" />
+                        Proceder a Renovar Póliza
                       </button>
                     </div>
                   )}
                 </>
               ) : (
-                <div className="renovacion-form-container">
-                  <div className="sub-header">
-                    <h4>Nueva Póliza de Renovación</h4>
-                    <button className="text-btn" onClick={() => setShowRenovar(false)}>
-                      ← Volver a notas
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
+                      Emitir Renovación Anual
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowRenovar(false)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A] hover:underline cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      Volver a notas
                     </button>
                   </div>
-                  <RenovacionForm 
+                  <RenovacionForm
+                    key={poliza.id}
                     poliza={poliza}
+                    isDemoMode={isDemoMode}
                     onSuccess={() => {
                       onRefresh();
-                      onClose(); // Cerrar el panel al renovar con éxito
+                      onClose();
                     }}
                     onCancel={() => setShowRenovar(false)}
                   />
@@ -207,43 +287,47 @@ export default function Drawer({ poliza, onClose, onRefresh }) {
             </div>
           )}
 
-          {/* Historial de Gestiones */}
-          <div className="detail-section">
-            <h3>Historial de Gestiones</h3>
+          {/* Activity Timeline */}
+          <div className="bg-white border border-[#E5E7EB] rounded-xl p-4 shadow-xs">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-3">
+              Historial de Gestiones
+            </h3>
             {loading ? (
-              <div className="spinner-small">Cargando bitácora...</div>
+              <p className="text-xs text-[#6B7280]">Cargando bitácora...</p>
             ) : gestiones.length === 0 ? (
-              <p className="no-history-text">No hay gestiones registradas para esta póliza.</p>
+              <p className="text-xs text-[#6B7280]">
+                No hay gestiones registradas para esta póliza.
+              </p>
             ) : (
-              <div className="timeline">
+              <div className="space-y-3">
                 {gestiones.map((gest, index) => (
-                  <div key={gest.id || index} className="timeline-item">
-                    <div className="timeline-marker"></div>
-                    <div className="timeline-content glass-card">
-                      <div className="timeline-header">
-                        <span className="timeline-date">{formatDateTime(gest.fechaRegistro)}</span>
-                        <div className="timeline-badges">
-                          {gest.estadoAnterior && (
-                            <span className={`badge-gestion mini ${getGestionBadgeClass(gest.estadoAnterior)}`}>
-                              {gest.estadoAnterior.replace('_', ' ')}
-                            </span>
-                          )}
-                          <span className="arrow-sep">➔</span>
-                          <span className={`badge-gestion mini ${getGestionBadgeClass(gest.estadoNuevo)}`}>
-                            {gest.estadoNuevo.replace('_', ' ')}
-                          </span>
-                        </div>
+                  <div
+                    key={gest.id || index}
+                    className="border border-[#E5E7EB] rounded-lg p-3 bg-[#F9FAFB]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <span className="text-[11px] font-mono text-[#6B7280] tabular-nums">
+                        {formatDateTime(gest.fechaRegistro)}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {gest.estadoAnterior && (
+                          <>
+                            <GestionStatusBadge estado={gest.estadoAnterior} />
+                            <span className="text-xs text-[#6B7280]">→</span>
+                          </>
+                        )}
+                        <GestionStatusBadge estado={gest.estadoNuevo} />
                       </div>
-                      <p className="timeline-notes">{gest.notas}</p>
                     </div>
+                    <p className="text-xs text-[#111827] leading-relaxed">
+                      {gest.notas}
+                    </p>
                   </div>
                 ))}
               </div>
             )}
           </div>
-
         </div>
-
       </div>
     </div>
   );
